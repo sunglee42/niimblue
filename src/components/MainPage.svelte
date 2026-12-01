@@ -44,6 +44,7 @@
       <div class="col">
         <LabelDesigner />
         <StripPreview />
+        <StripPreview fullWidth />
       </div>
     </div>
   </div>
