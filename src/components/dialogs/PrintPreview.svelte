@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { derived } from "svelte/store";
-  import { connectionState, printerClient, printerInfo, printerMeta, rfidInfo } from "$/stores/app";
+  import { printerBusy, connectionState, printerClient, printerInfo, printerMeta, rfidInfo } from "$/stores/app";
   import * as effects from "$/utils/post_process";
   import {
     type EncodedImage,
@@ -117,6 +117,16 @@
   };
 
   const onPrint = async () => {
+    if ($printerBusy || $disconnected) return;
+    $printerBusy = true;
+    try {
+      await runPrint();
+    } finally {
+      $printerBusy = false;
+    }
+  };
+
+  const runPrint = async () => {
     printState = "printing";
     error = "";
 
@@ -917,7 +927,7 @@
       <MdIcon icon="print" />
     </button>
 
-    <button type="button" class="btn btn-primary" disabled={$disconnected || printState !== "idle"} onclick={onPrint}>
+    <button type="button" class="btn btn-primary" disabled={$printerBusy || $disconnected || printState !== "idle"} onclick={onPrint}>
       {#if $disconnected}
         {$tr("preview.not_connected")}
       {:else}

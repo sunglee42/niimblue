@@ -36,6 +36,7 @@ export const userFonts = writablePersisted<UserFont[]>("user_fonts", z.array(Use
 export const loadedFonts = writable<FontFace[]>([]);
 
 export const connectionState = writable<ConnectionState>("disconnected");
+export const printerBusy = writable(false);
 export const connectedPrinterName = writable<string>("");
 export const printerClient = writable<NiimbotAbstractClient>();
 export const heartbeatData = writable<HeartbeatData>();

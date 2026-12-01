@@ -1,4 +1,56 @@
 <script lang="ts">
+  import { ImageEncoder, LabelType, PageColorType } from "@mmote/niimbluelib";
+  import { connectionState, printerBusy, printerClient, printerMeta } from "$/stores/app";
+  import { threshold } from "$/utils/post_process";
+
+  let printMessage = $state("");
+  async function printStrip(index: number) {
+    if ($printerBusy || $connectionState !== "connected" || !strips[index]) return;
+    const client = $printerClient;
+    const meta = $printerMeta;
+    const taskName = client.getPrintTaskType();
+    if (!meta || !taskName) {
+      printMessage = "無法辨識印表機的列印模式。";
+      return;
+    }
+    $printerBusy = true;
+    printMessage = `正在列印第 ${index + 1} 張…`;
+    try {
+      const image = new Image();
+      image.src = strips[index];
+      await image.decode();
+      if ($printerClient !== client || $connectionState !== "connected") throw new Error("印表機已中斷連線");
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(50 * meta.dpi / 25.4);
+      canvas.height = Math.round(12 * meta.dpi / 25.4);
+      const ctx = canvas.getContext("2d")!;
+      // The 14 mm stock has 1 mm of physical margin on each side of the printhead.
+      ctx.drawImage(image, 0, gap, 400, stripHeight, 0, 0, canvas.width, canvas.height);
+      ctx.putImageData(threshold(ctx.getImageData(0, 0, canvas.width, canvas.height), 140), 0, 0);
+      const encoded = ImageEncoder.encodeCanvas(canvas, PageColorType.SingleColor, meta.printDirection);
+      const task = client.protocol.newPrintTask(taskName, {
+        totalPages: 1, labelType: LabelType.WithGaps, density: meta.densityDefault,
+        speed: 1, pageColor: PageColorType.SingleColor, statusTimeoutMs: 8000, statusPollIntervalMs: 100,
+      });
+      client.stopHeartbeat();
+      try {
+        await task.printInit();
+        await task.printPage(encoded, 1);
+        await task.waitForPageFinished();
+        await task.waitForFinished();
+      } finally {
+        if ($printerClient === client && $connectionState === "connected") {
+          try { await task.printEnd(); } finally { client.startHeartbeat(); }
+        }
+      }
+      printMessage = `第 ${index + 1} 張列印完成。`;
+    } catch (e) {
+      printMessage = `第 ${index + 1} 張列印失敗：${e}`;
+    } finally {
+      $printerBusy = false;
+    }
+  }
+
   let { fullWidth = false }: { fullWidth?: boolean } = $props();
   const width = $derived(fullWidth ? 400 : 368);
   const inputId = $props.id();
@@ -109,6 +161,15 @@
         <a class="btn btn-outline-light btn-sm" href={strip} download={`N1-${i + 1}.png`}>下載第 {i + 1} 張</a>
       {/each}
     </div>
+  {/if}
+  {#if fullWidth}
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      {#each [0, 1, 2, 3] as i (i)}
+        <button class="btn btn-primary btn-sm" disabled={!strips.length || $connectionState !== "connected" || $printerBusy}
+          onclick={() => printStrip(i)}>列印第 {i + 1} 張</button>
+      {/each}
+    </div>
+    <p class="form-text mb-0" role="status">{!strips.length ? "請先選擇圖片。" : ""} {$connectionState !== "connected" ? "請先連接標籤機。" : ""} {printMessage}</p>
   {/if}
 </details>
 
