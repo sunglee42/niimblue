@@ -2,6 +2,7 @@
   import { Utils } from "@mmote/niimbluelib";
   import BrowserWarning from "$/components/basic/BrowserWarning.svelte";
   import LabelDesigner from "$/components/LabelDesigner.svelte";
+  import StripPreview from "./StripPreview.svelte";
   import PrinterConnector from "$/components/PrinterConnector.svelte";
   import { locale, locales, tr } from "$/utils/i18n";
   import DebugStuff from "$/components/dialogs/DebugStuff.svelte";
@@ -42,6 +43,7 @@
     <div class="row">
       <div class="col">
         <LabelDesigner />
+        <StripPreview />
       </div>
     </div>
   </div>
